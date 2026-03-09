@@ -23,7 +23,7 @@ function App() {
   const [loading,setLoading] = useState(false);
 
   const [token,setToken] = useState(localStorage.getItem("token") || null);
-  const API = "https://vwapi.xmachina.com.br:5100";
+
   const didLogin = useRef(false);
 
 useEffect(()=>{
@@ -32,7 +32,11 @@ useEffect(()=>{
   didLogin.current = true;
 
   const login = async () => {
+
+    setLoading(true);
+
     try{
+
       const res = await fetch('/ags/login',{
         method:"POST",
         headers:{
@@ -48,6 +52,7 @@ useEffect(()=>{
 
       if(!data.autenticado){
         message.error("Falha no login");
+        setLoading(false);
         return;
       }
 
@@ -60,8 +65,15 @@ useEffect(()=>{
       message.success("Login realizado");
 
     }catch(err){
+
       message.error("Erro ao conectar com o servidor");
+
+    }finally{
+
+      setLoading(false);
+
     }
+
   };
 
   login();

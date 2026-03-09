@@ -44,7 +44,6 @@ app.post("/ags/login", async (req,res)=>{
     res.json(response.data);
 
   }catch(err){
-    console.log("ERRO API ||||:", err.response?.data);
 
     res.status(err.response?.status || 500).json(
       err.response?.data || { error: err.message }
