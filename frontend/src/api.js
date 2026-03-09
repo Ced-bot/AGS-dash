@@ -1,6 +1,6 @@
 export const hacerConsultaAPI = async (params, token) => {
 
-  const res = await fetch("/api/financeiro",{
+  const res = await fetch("/ags/financeiro",{
     method:"POST",
     headers:{
       "Content-Type":"application/json",

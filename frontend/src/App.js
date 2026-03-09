@@ -33,7 +33,7 @@ useEffect(()=>{
 
   const login = async () => {
     try{
-      const res = await fetch('/api/login',{
+      const res = await fetch('/ags/login',{
         method:"POST",
         headers:{
           "Content-Type":"application/json"
@@ -100,7 +100,7 @@ useEffect(()=>{
       console.log("token expirado, refazendo login");
 
       // login nuevamente
-      const loginRes = await fetch('/api/login',{
+      const loginRes = await fetch('/ags/login',{
         method:"POST",
         headers:{ "Content-Type":"application/json" },
         body: JSON.stringify({
