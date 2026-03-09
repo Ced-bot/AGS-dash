@@ -1,8 +1,9 @@
-# See https://help.github.com/articles/ignoring-files/ for more about ignoring files.
-
-# dependencies
-frontend/node_modules/
-frontend/build/
-.env
+node_modules
+frontend/node_modules
+frontend/build
+.git
+.gitignore
+Dockerfile
 npm-debug.log
 .DS_Store
+.env
