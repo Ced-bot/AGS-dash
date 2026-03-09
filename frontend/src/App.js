@@ -1,4 +1,4 @@
-import React, {useState, useEffect} from "react";
+import React, {useState, useEffect, useRef } from "react";
 import { Spin, Input, InputNumber, Row, Col, Form, Button, Card, Typography, Select, DatePicker, message  } from "antd";
 import dayjs from "dayjs";
 import { hacerConsultaAPI } from "./api";
@@ -24,54 +24,49 @@ function App() {
 
   const [token,setToken] = useState(localStorage.getItem("token") || null);
   const API = "http://localhost:5000";
-  useEffect(()=>{
+  const didLogin = useRef(false);
 
-    const login = async () => {
+useEffect(()=>{
 
-      try{
+  if(didLogin.current) return;
+  didLogin.current = true;
 
-        const res = await fetch(`${API}/api/login`,{
-          method:"POST",
-          headers:{
-            "Content-Type":"application/json"
-          },
-          body: JSON.stringify({
-            username:"admin.eduardo@intermaquinas.com.br",
-            password:"123456"
-          })
-        });
+  const login = async () => {
+    try{
+      const res = await fetch(`${API}/api/login`,{
+        method:"POST",
+        headers:{
+          "Content-Type":"application/json"
+        },
+        body: JSON.stringify({
+          username:"admin.eduardo@intermaquinas.com.br",
+          password:"123456"
+        })
+      });
 
-        const data = await res.json();
+      const data = await res.json();
 
-        console.log("LOGIN RES:", data);
-
-        if(!data.autenticado){
-          message.error("Falha no login");
-          return;
-        }
-
-        setLicId(data.lic_id);
-        setFilialId(data.filial_id);
-
-        localStorage.setItem("token",data.token);
-        setToken(data.token);
-
-        message.success("Login realizado");
-
-      }catch(err){
-
-        console.error("Erro login:", err);
-        message.error("Erro ao conectar com o servidor");
-
+      if(!data.autenticado){
+        message.error("Falha no login");
+        return;
       }
 
-    };
+      setLicId(data.lic_id);
+      setFilialId(data.filial_id);
 
-    if(!token){
-      login();
+      localStorage.setItem("token",data.token);
+      setToken(data.token);
+
+      message.success("Login realizado");
+
+    }catch(err){
+      message.error("Erro ao conectar com o servidor");
     }
+  };
 
-  },[]);
+  login();
+
+},[]);
  const hacerConsulta = async () => {
 
     if (!dataInicio || !dataFim) {
