@@ -23,7 +23,7 @@ function App() {
   const [loading,setLoading] = useState(false);
 
   const [token,setToken] = useState(localStorage.getItem("token") || null);
-  const API = "http://vwapi.xmachina.com.br:5100";
+  const API = "https://vwapi.xmachina.com.br:5100";
   const didLogin = useRef(false);
 
 useEffect(()=>{
