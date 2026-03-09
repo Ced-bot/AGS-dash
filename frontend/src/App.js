@@ -30,7 +30,7 @@ function App() {
 
       try{
 
-        const res = await fetch(`${API}/service/alogin`,{
+        const res = await fetch(`${API}/api/login`,{
           method:"POST",
           headers:{
             "Content-Type":"application/json"
@@ -105,7 +105,7 @@ function App() {
       console.log("token expirado, refazendo login");
 
       // login nuevamente
-      const loginRes = await fetch(`${API}/service/alogin`,{
+      const loginRes = await fetch(`${API}/api/login`,{
         method:"POST",
         headers:{ "Content-Type":"application/json" },
         body: JSON.stringify({
