@@ -20,7 +20,7 @@
     "xlsx": "^0.18.5"
   },
   "scripts": {
-    "start": "concurrently \"node proxy.js\" \"react-scripts start\" \"HOST=0.0.0.0 DANGEROUSLY_DISABLE_HOST_CHECK=true react-scripts start\"",
+    "start": "concurrently \"node proxy.js\" \"HOST=0.0.0.0 DANGEROUSLY_DISABLE_HOST_CHECK=true react-scripts start\"",
     "build": "react-scripts build",
     "test": "react-scripts test",
     "eject": "react-scripts eject"
