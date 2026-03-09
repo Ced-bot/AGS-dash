@@ -1,0 +1,32 @@
+const express = require("express");
+const axios = require("axios");
+const cors = require("cors");
+
+const app = express();
+
+app.use(cors());          // ← habilita CORS
+app.use(express.json());
+
+app.post("/api/financeiro", async (req,res)=>{
+
+  try{
+
+    const response = await axios({
+      method:"GET",
+      url:"https://app.agssolucoes.com.br/Financeiro",
+      headers:{
+        Authorization:req.headers.authorization,
+        "Content-Type":"application/json"
+      },
+      data:req.body
+    });
+
+    res.json(response.data);
+
+  }catch(err){
+    res.status(500).json(err.response?.data || err.message);
+  }
+
+});
+
+app.listen(5000,()=>console.log("proxy running on 5000"));
