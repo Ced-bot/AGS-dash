@@ -7,7 +7,7 @@ const app = express();
 app.use(cors());          // ← habilita CORS
 app.use(express.json());
 
-app.post("/api/financeiro", async (req,res)=>{
+app.post("/service/financeiro", async (req,res)=>{
 
   try{
 
@@ -31,7 +31,7 @@ app.post("/api/financeiro", async (req,res)=>{
 
 });
 
-app.post("/api/login", async (req,res)=>{
+app.post("/service/alogin", async (req,res)=>{
 
   try{
 
