@@ -23,14 +23,14 @@ function App() {
   const [loading,setLoading] = useState(false);
 
   const [token,setToken] = useState(localStorage.getItem("token") || null);
-
+  const API = "http://localhost:5000";
   useEffect(()=>{
 
     const login = async () => {
 
       try{
 
-        const res = await fetch("/Acesso/login",{
+        const res = await fetch(`${API}/api/login`,{
           method:"POST",
           headers:{
             "Content-Type":"application/json"
@@ -72,7 +72,7 @@ function App() {
     }
 
   },[]);
-  const hacerConsulta = async () => {
+ const hacerConsulta = async () => {
 
     if (!dataInicio || !dataFim) {
       message.warning("Selecione a data inicial e a data final");
@@ -99,10 +99,34 @@ function App() {
 
     setLoading(true);
 
-    const res = await hacerConsultaAPI(params, token);
+    let res = await hacerConsultaAPI(params, token);
 
-    generarExcel(res.data);
+    if(res && res.error && res.error === 'Request failed with status code 500'){
+      console.log("token expirado, refazendo login");
 
+      // login nuevamente
+      const loginRes = await fetch(`${API}/api/login`,{
+        method:"POST",
+        headers:{ "Content-Type":"application/json" },
+        body: JSON.stringify({
+          username:"admin.eduardo@intermaquinas.com.br",
+          password:"123456"
+        })
+      });
+
+      const loginData = await loginRes.json();
+
+      localStorage.setItem("token",loginData.token);
+      setToken(loginData.token);
+
+      // repetir consulta
+      const res = await hacerConsultaAPI(params, loginData.token);
+
+      generarExcel(res.data);
+    }
+    else{
+      generarExcel(res.data);
+    }
     setLoading(false);
   };
 

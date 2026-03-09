@@ -24,7 +24,32 @@ app.post("/api/financeiro", async (req,res)=>{
     res.json(response.data);
 
   }catch(err){
-    res.status(500).json(err.response?.data || err.message);
+    res.status(err.response?.status || 500).json(
+      err.response?.data || { error: err.message }
+    );
+  }
+
+});
+
+app.post("/api/login", async (req,res)=>{
+
+  try{
+
+    const response = await axios.post(
+      "https://app.agssolucoes.com.br/Acesso/login",
+      req.body,
+      { headers:{ "Content-Type":"application/json" } }
+    );
+
+    res.json(response.data);
+
+  }catch(err){
+    console.log("ERRO API ||||:", err.response?.data);
+
+    res.status(err.response?.status || 500).json(
+      err.response?.data || { error: err.message }
+    );
+
   }
 
 });
