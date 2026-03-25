@@ -134,13 +134,17 @@ function App() {
       setToken(loginData.token);
 
       // repetir consulta
-      const res = await hacerConsultaAPI(params, loginData.token);
+      res = await hacerConsultaAPI(params, loginData.token);
       console.log("RES con login", res);
-
-      generarExcel(res.data);
-    } else {
-      generarExcel(res.data);
     }
+
+    if (!res.data || res.data.length === 0) {
+      console.log("Datos vacíos, intentando con filialId = 1");
+      params.filialId = 1;
+      res = await hacerConsultaAPI(params, token);
+    }
+
+    generarExcel(res.data);
     setLoading(false);
   };
 
