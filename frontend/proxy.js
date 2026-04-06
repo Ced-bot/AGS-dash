@@ -1,11 +1,15 @@
 const express = require("express");
 const axios = require("axios");
 const cors = require("cors");
+const path = require("path");
 
 const app = express();
 
 app.use(cors()); // ← habilita CORS
 app.use(express.json());
+
+// Servir archivos estáticos de build (producción en Docker)
+app.use(express.static(path.join(__dirname, "build")));
 
 app.post("/ags/financeiro", async (req, res) => {
   try {
@@ -115,6 +119,11 @@ app.post("/ags/login", async (req, res) => {
   } catch (err) {
     res.status(err.response?.status || 500).json(err.response?.data || { error: err.message });
   }
+});
+
+// SPA fallback: sirve index.html para rutas no encontradas
+app.get("*", (req, res) => {
+  res.sendFile(path.join(__dirname, "build", "index.html"));
 });
 
 app.listen(5000, () => console.log("proxy running on 5000"));

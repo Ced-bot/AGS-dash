@@ -1,30 +1,15 @@
-FROM node:20-alpine AS builder
+FROM node:20-alpine
 
 WORKDIR /app
+
+COPY frontend/package*.json ./
+
+RUN npm install
 
 COPY frontend .
 
-RUN npm install && npm run build
+RUN npm run build
 
-FROM nginx:alpine
+EXPOSE 5000
 
-# Copy nginx config
-COPY frontend/nginx.conf /etc/nginx/nginx.conf
-
-# Copy built React app to nginx
-COPY --from=builder /app/build /usr/share/nginx/html
-
-# Copy proxy.js and dependencies
-COPY frontend/proxy.js /app/proxy.js
-COPY frontend/package*.json /app/
-
-WORKDIR /app
-
-RUN npm install --production
-
-EXPOSE 80
-
-# Use a startup script to run both nginx and proxy
-RUN echo '#!/bin/sh\nnode /app/proxy.js &\nnginx -g "daemon off;"' > /start.sh && chmod +x /start.sh
-
-ENTRYPOINT ["/start.sh"]
+CMD ["node", "proxy.js"]

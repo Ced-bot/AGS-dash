@@ -1,13 +1,5 @@
-const getProxyUrl = () => {
-  const baseURL = process.env.REACT_APP_PROXY_URL || "http://localhost:5000";
-  return baseURL;
-};
-
 const postToProxy = async (path, params, token) => {
-  const baseURL = getProxyUrl();
-  const fullUrl = `${baseURL}${path}`;
-
-  const res = await fetch(fullUrl, {
+  const res = await fetch(path, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
