@@ -1,43 +1,91 @@
 import React, { useState, useEffect, useRef } from "react";
-import {
-  Spin,
-  Input,
-  InputNumber,
-  Row,
-  Col,
-  Form,
-  Button,
-  Card,
-  Typography,
-  Select,
-  DatePicker,
-  message,
-} from "antd";
+import { Spin, Input, Row, Col, Form, Button, Modal, Space, message } from "antd";
 import dayjs from "dayjs";
-import { hacerConsultaAPI } from "./api";
-import { generarExcel } from "./excel";
+import { hacerConsultaFinanceiroAPI, hacerConsultaImportacaoAPI, hacerConsultaParticipantesAPI } from "./api";
+import { generarExcelMultiHojas } from "./excel";
+import ApiParamsCard from "./components/ApiParamsCard";
+import { financeiroFields, financeiroInitialParams } from "./configs/financeiroConfig";
+import { importacaoFields, importacaoInitialParams } from "./configs/importacaoConfig";
+import { participantesFields, participantesInitialParams } from "./configs/participantesConfig";
 import "antd/dist/reset.css";
-
-const { Title } = Typography;
 
 function App() {
   const [licId, setLicId] = useState(127);
   const [filialId, setFilialId] = useState(1);
-  const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(100);
-
-  const [tipoLancamento, setTipoLancamento] = useState("CP");
-  const [tipoData, setTipoData] = useState("DataEmissao");
-  const [sortBy, setSortBy] = useState("dataEmissao");
-  const [situacoes, setSituacoes] = useState(["PREVISTO"]);
-  const [dataInicio, setDataInicio] = useState(dayjs("2026-01-01"));
-  const [dataFim, setDataFim] = useState(dayjs("2026-01-31"));
+  const [financeiroParams, setFinanceiroParams] = useState(financeiroInitialParams);
+  const [importacaoParams, setImportacaoParams] = useState(importacaoInitialParams);
+  const [participantesParams, setParticipantesParams] = useState(participantesInitialParams);
+  const [financeiroModalOpen, setFinanceiroModalOpen] = useState(false);
+  const [importacaoModalOpen, setImportacaoModalOpen] = useState(false);
+  const [participantesModalOpen, setParticipantesModalOpen] = useState(false);
 
   const [loading, setLoading] = useState(false);
-
   const [token, setToken] = useState(localStorage.getItem("token") || null);
-
   const didLogin = useRef(false);
+
+  const relogin = async () => {
+    const loginRes = await fetch("/ags/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        username: "admin.eduardo@intermaquinas.com.br",
+        password: "123456",
+      }),
+    });
+
+    const loginData = await loginRes.json();
+
+    localStorage.setItem("token", loginData.token);
+    setToken(loginData.token);
+
+    return loginData.token;
+  };
+
+  const runWithAutoRelogin = async (requestFn, params, currentToken) => {
+    let res = await requestFn(params, currentToken);
+
+    if (res && res.error && res.error === "Request failed with status code 500") {
+      const newToken = await relogin();
+      res = await requestFn(params, newToken);
+    }
+
+    return res;
+  };
+
+  const handleFinanceiroParamChange = (key, value) => {
+    setFinanceiroParams((prev) => ({ ...prev, [key]: value }));
+  };
+
+  const handleImportacaoParamChange = (key, value) => {
+    setImportacaoParams((prev) => ({ ...prev, [key]: value }));
+  };
+
+  const handleParticipantesParamChange = (key, value) => {
+    setParticipantesParams((prev) => ({ ...prev, [key]: value }));
+  };
+
+  const sanitizeImportacaoParams = (params) => {
+    const numericOrNullKeys = ["empresa_id", "despachante_id", "valor_pedido_min", "valor_pedido_max"];
+
+    const numericKeys = ["page", "pagesize"];
+
+    const clean = { ...params };
+
+    numericOrNullKeys.forEach((key) => {
+      const value = clean[key];
+      if (value === "" || value === null || value === undefined) {
+        clean[key] = null;
+      } else {
+        clean[key] = Number(value);
+      }
+    });
+
+    numericKeys.forEach((key) => {
+      clean[key] = Number(clean[key]);
+    });
+
+    return clean;
+  };
 
   useEffect(() => {
     if (didLogin.current) return;
@@ -83,69 +131,69 @@ function App() {
     login();
   }, []);
   const hacerConsulta = async () => {
-    if (!dataInicio || !dataFim) {
+    if (!financeiroParams.dataInicio || !financeiroParams.dataFim) {
       message.warning("Selecione a data inicial e a data final");
       return;
     }
 
-    if (!situacoes || situacoes.length === 0) {
+    if (!financeiroParams.situacoes || financeiroParams.situacoes.length === 0) {
       message.warning("Selecione pelo menos uma situação");
       return;
     }
 
-    const params = {
+    const financeiroRequestParams = {
       licId,
       filialId,
-      tipoLancamento,
-      tipoData,
-      sortBy,
-      situacoes,
-      dataInicio: dayjs(dataInicio).format("YYYY-MM-DD"),
-      dataFim: dayjs(dataFim).format("YYYY-MM-DD"),
-      page,
-      pageSize,
+      tipoLancamento: financeiroParams.tipoLancamento,
+      tipoData: financeiroParams.tipoData,
+      sortBy: financeiroParams.sortBy,
+      situacoes: financeiroParams.situacoes,
+      dataInicio: dayjs(financeiroParams.dataInicio).format("YYYY-MM-DD"),
+      dataFim: dayjs(financeiroParams.dataFim).format("YYYY-MM-DD"),
+      page: financeiroParams.page,
+      pageSize: financeiroParams.pageSize,
     };
+
+    const importacaoRequestParams = sanitizeImportacaoParams(importacaoParams);
+    const participantesRequestParams = { ...participantesParams };
 
     setLoading(true);
 
-    let res = await hacerConsultaAPI(params, token);
-    console.log("RES sin login", res);
+    try {
+      const financeiroRes = await runWithAutoRelogin(hacerConsultaFinanceiroAPI, financeiroRequestParams, token);
 
-    if (
-      res &&
-      res.error &&
-      res.error === "Request failed with status code 500"
-    ) {
-      console.log("token expirado, refazendo login");
+      const importacaoRes = await runWithAutoRelogin(hacerConsultaImportacaoAPI, importacaoRequestParams, token);
+      const participantesRes = await runWithAutoRelogin(hacerConsultaParticipantesAPI, participantesRequestParams, token);
 
-      // login nuevamente
-      const loginRes = await fetch("/ags/login", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          username: "admin.eduardo@intermaquinas.com.br",
-          password: "123456",
-        }),
-      });
+      let financeiroData = Array.isArray(financeiroRes?.data) ? financeiroRes.data : [];
 
-      const loginData = await loginRes.json();
+      if (!financeiroData.length) {
+        const fallbackParams = { ...financeiroRequestParams, filialId: 1 };
+        const fallbackRes = await runWithAutoRelogin(hacerConsultaFinanceiroAPI, fallbackParams, token);
+        financeiroData = Array.isArray(fallbackRes?.data) ? fallbackRes.data : [];
+      }
 
-      localStorage.setItem("token", loginData.token);
-      setToken(loginData.token);
+      const importacaoData = Array.isArray(importacaoRes?.data) ? importacaoRes.data : [];
+      const participantesData = Array.isArray(participantesRes?.data) ? participantesRes.data : [];
 
-      // repetir consulta
-      res = await hacerConsultaAPI(params, loginData.token);
-      console.log("RES con login", res);
+      const sheets = [
+        { name: "Financeiro", data: financeiroData },
+        { name: "Importacao", data: importacaoData },
+        { name: "Participantes", data: participantesData },
+      ];
+
+      if (sheets.some((sheet) => Array.isArray(sheet.data) && sheet.data.length > 0)) {
+        generarExcelMultiHojas(sheets, "consultas_geral.xlsx");
+      } else {
+        message.warning("Nenhum dado retornado para exportacao");
+      }
+
+      message.success("Consultas de Financeiro, Importacao e Participantes finalizadas");
+    } catch (err) {
+      message.error("Erro ao consultar APIs");
+    } finally {
+      setLoading(false);
     }
-
-    if (!res.data || res.data.length === 0) {
-      console.log("Datos vacíos, intentando con filialId = 1");
-      params.filialId = 1;
-      res = await hacerConsultaAPI(params, token);
-    }
-
-    generarExcel(res.data);
-    setLoading(false);
   };
 
   return (
@@ -159,162 +207,95 @@ function App() {
       }}
     >
       <Spin spinning={loading}>
-        <Card
-          style={{
-            width: 650,
-            borderRadius: 12,
-            background: "#eef2f7",
-            border: "none",
-            boxShadow: "0 8px 30px rgba(0,0,0,0.25)",
-          }}
-        >
-          <Title
-            level={3}
+        <div style={{ width: "min(1200px, 95vw)", display: "flex", flexDirection: "column", alignItems: "center", gap: 18 }}>
+          <Space size={12} wrap>
+            <Button onClick={() => setFinanceiroModalOpen(true)}>Parametros do Financeiro</Button>
+            <Button onClick={() => setImportacaoModalOpen(true)}>Parametros da Importacao</Button>
+            <Button onClick={() => setParticipantesModalOpen(true)}>Parametros de Participantes</Button>
+          </Space>
+
+          <img src="https://upload.wikimedia.org/wikipedia/commons/a/a7/React-icon.svg" alt="React logo" style={{ width: 72, height: 72 }} />
+
+          <Button
+            size="large"
+            onClick={hacerConsulta}
             style={{
-              color: "#38bdf8",
-              textAlign: "center",
-              marginBottom: 30,
+              width: "min(420px, 90vw)",
+              background: "#61dafb",
+              border: "none",
+              color: "#20232a",
+              fontWeight: 600,
             }}
           >
-            Consulta Financeiro
-          </Title>
+            Fazer consulta: Financeiro + Importacao + Participantes
+          </Button>
+        </div>
 
-          <Form layout="vertical">
-            <Row gutter={16}>
-              <Col span={12}>
-                <Form.Item label="Licença">
-                  <Input value={licId} disabled />
-                </Form.Item>
-              </Col>
-
-              <Col span={12}>
-                <Form.Item label="Filial">
-                  <Input value={filialId} disabled />
-                </Form.Item>
-              </Col>
-            </Row>
-            <Row gutter={16}>
-              <Col span={12}>
-                <Form.Item label="Tipo de lançamento">
-                  <Select
-                    value={tipoLancamento}
-                    onChange={setTipoLancamento}
-                    options={[
-                      { value: "CP", label: "CP" },
-                      { value: "CR", label: "CR" },
-                    ]}
-                  />
-                </Form.Item>
-              </Col>
-
-              <Col span={12}>
-                <Form.Item label="Tipo de data">
-                  <Select
-                    value={tipoData}
-                    onChange={setTipoData}
-                    options={[
-                      { value: "DataEmissao", label: "Data Emissão" },
-                      { value: "DataVencimento", label: "Data Vencimiento" },
-                      { value: "DataPagamento", label: "Data Pagamento" },
-                    ]}
-                  />
-                </Form.Item>
-              </Col>
-
-              <Col span={12}>
-                <Form.Item label="Data inicial">
-                  <DatePicker
-                    style={{ width: "100%" }}
-                    value={dataInicio}
-                    onChange={setDataInicio}
-                  />
-                </Form.Item>
-              </Col>
-
-              <Col span={12}>
-                <Form.Item label="Data final">
-                  <DatePicker
-                    style={{ width: "100%" }}
-                    value={dataFim}
-                    onChange={setDataFim}
-                  />
-                </Form.Item>
-              </Col>
-
-              <Col span={24}>
-                <Form.Item label="Situações">
-                  <Select
-                    mode="multiple"
-                    value={situacoes}
-                    onChange={setSituacoes}
-                    options={[
-                      { value: "PREVISTO", label: "PREVISTO" },
-                      { value: "COMPROMISSADO", label: "COMPROMISSADO" },
-                      { value: "EFETIVADO", label: "EFETIVADO" },
-                    ]}
-                  />
-                </Form.Item>
-              </Col>
-
-              <Col span={12}>
-                <Form.Item label="Ordenar por">
-                  <Select
-                    value={sortBy}
-                    onChange={setSortBy}
-                    options={[
-                      { value: "dataEmissao", label: "Data Emisión" },
-                      { value: "dataVencimento", label: "Data Vencimiento" },
-                      { value: "dataPagamento", label: "Data Pagamento" },
-                      { value: "nome", label: "Nome" },
-                    ]}
-                  />
-                </Form.Item>
-              </Col>
-
-              <Col span={24}>
+        <Modal
+          title="Parametros API Financeiro"
+          open={financeiroModalOpen}
+          onCancel={() => setFinanceiroModalOpen(false)}
+          onOk={() => setFinanceiroModalOpen(false)}
+          width={980}
+          footer={[
+            <Button key="close" type="primary" onClick={() => setFinanceiroModalOpen(false)}>
+              Fechar
+            </Button>,
+          ]}
+        >
+          <ApiParamsCard
+            title="API Financeiro"
+            fields={financeiroFields}
+            values={financeiroParams}
+            onChange={handleFinanceiroParamChange}
+            extraHeaderContent={
+              <Form layout="vertical">
                 <Row gutter={16}>
                   <Col span={12}>
-                    <Form.Item label="Página">
-                      <InputNumber
-                        min={1}
-                        value={page}
-                        onChange={setPage}
-                        style={{ width: "100%" }}
-                      />
+                    <Form.Item label="Licenca">
+                      <Input value={licId} disabled />
                     </Form.Item>
                   </Col>
-
                   <Col span={12}>
-                    <Form.Item label="Registros por página">
-                      <InputNumber
-                        min={1}
-                        value={pageSize}
-                        onChange={setPageSize}
-                        style={{ width: "100%" }}
-                      />
+                    <Form.Item label="Filial">
+                      <Input value={filialId} disabled />
                     </Form.Item>
                   </Col>
                 </Row>
-              </Col>
+              </Form>
+            }
+          />
+        </Modal>
 
-              <Col span={24} style={{ marginTop: 10 }}>
-                <Button
-                  size="large"
-                  block
-                  onClick={hacerConsulta}
-                  style={{
-                    background: "#61dafb",
-                    border: "none",
-                    color: "#20232a",
-                    fontWeight: 600,
-                  }}
-                >
-                  Fazer consulta
-                </Button>
-              </Col>
-            </Row>
-          </Form>
-        </Card>
+        <Modal
+          title="Parametros API Importacao"
+          open={importacaoModalOpen}
+          onCancel={() => setImportacaoModalOpen(false)}
+          onOk={() => setImportacaoModalOpen(false)}
+          width={980}
+          footer={[
+            <Button key="close" type="primary" onClick={() => setImportacaoModalOpen(false)}>
+              Fechar
+            </Button>,
+          ]}
+        >
+          <ApiParamsCard title="API Importacao" fields={importacaoFields} values={importacaoParams} onChange={handleImportacaoParamChange} />
+        </Modal>
+
+        <Modal
+          title="Parametros API Participantes"
+          open={participantesModalOpen}
+          onCancel={() => setParticipantesModalOpen(false)}
+          onOk={() => setParticipantesModalOpen(false)}
+          width={980}
+          footer={[
+            <Button key="close" type="primary" onClick={() => setParticipantesModalOpen(false)}>
+              Fechar
+            </Button>,
+          ]}
+        >
+          <ApiParamsCard title="API Participantes" fields={participantesFields} values={participantesParams} onChange={handleParticipantesParamChange} />
+        </Modal>
       </Spin>
     </div>
   );

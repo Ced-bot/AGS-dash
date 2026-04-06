@@ -10,6 +10,7 @@
     "antd": "^6.3.2",
     "axios": "^1.13.6",
     "concurrently": "^9.2.1",
+    "cross-env": "^7.0.3",
     "cors": "^2.8.6",
     "dayjs": "^1.11.19",
     "express": "^5.2.1",
@@ -20,7 +21,7 @@
     "xlsx": "^0.18.5"
   },
   "scripts": {
-    "start": "concurrently \"node proxy.js\" \"HOST=0.0.0.0 DANGEROUSLY_DISABLE_HOST_CHECK=true react-scripts start\"",
+    "start": "concurrently \"node proxy.js\" \"cross-env HOST=0.0.0.0 DANGEROUSLY_DISABLE_HOST_CHECK=true PORT=3000 react-scripts start\"",
     "build": "react-scripts build",
     "test": "react-scripts test",
     "eject": "react-scripts eject"
@@ -43,5 +44,5 @@
       "last 1 safari version"
     ]
   },
-  "proxy": "https://app.agssolucoes.com.br"
+  "proxy": "http://localhost:5000"
 }
