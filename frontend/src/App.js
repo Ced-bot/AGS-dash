@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef } from "react";
 import { Spin, Input, Row, Col, Form, Button, Modal, Space, message } from "antd";
 import dayjs from "dayjs";
 import { hacerConsultaFinanceiroAPI, hacerConsultaImportacaoAPI, hacerConsultaParticipantesAPI } from "./api";
-import { generarExcelMultiHojas } from "./excel";
+import { generarExcel } from "./excel";
 import ApiParamsCard from "./components/ApiParamsCard";
 import { financeiroFields, financeiroInitialParams } from "./configs/financeiroConfig";
 import { importacaoFields, importacaoInitialParams } from "./configs/importacaoConfig";
@@ -12,10 +12,12 @@ import "antd/dist/reset.css";
 function App() {
   const [licId, setLicId] = useState(127);
   const [filialId, setFilialId] = useState(1);
-  const [financeiroParams, setFinanceiroParams] = useState(financeiroInitialParams);
+  const [financeiroParamsCp, setFinanceiroParamsCp] = useState({ ...financeiroInitialParams, tipoLancamento: "CP" });
+  const [financeiroParamsCr, setFinanceiroParamsCr] = useState({ ...financeiroInitialParams, tipoLancamento: "CR" });
   const [importacaoParams, setImportacaoParams] = useState(importacaoInitialParams);
   const [participantesParams, setParticipantesParams] = useState(participantesInitialParams);
-  const [financeiroModalOpen, setFinanceiroModalOpen] = useState(false);
+  const [financeiroModalCpOpen, setFinanceiroModalCpOpen] = useState(false);
+  const [financeiroModalCrOpen, setFinanceiroModalCrOpen] = useState(false);
   const [importacaoModalOpen, setImportacaoModalOpen] = useState(false);
   const [participantesModalOpen, setParticipantesModalOpen] = useState(false);
 
@@ -52,8 +54,12 @@ function App() {
     return res;
   };
 
-  const handleFinanceiroParamChange = (key, value) => {
-    setFinanceiroParams((prev) => ({ ...prev, [key]: value }));
+  const handleFinanceiroCpParamChange = (key, value) => {
+    setFinanceiroParamsCp((prev) => ({ ...prev, [key]: value }));
+  };
+
+  const handleFinanceiroCrParamChange = (key, value) => {
+    setFinanceiroParamsCr((prev) => ({ ...prev, [key]: value }));
   };
 
   const handleImportacaoParamChange = (key, value) => {
@@ -131,28 +137,42 @@ function App() {
     login();
   }, []);
   const hacerConsulta = async () => {
-    if (!financeiroParams.dataInicio || !financeiroParams.dataFim) {
+    if (!financeiroParamsCp.dataInicio || !financeiroParamsCp.dataFim || !financeiroParamsCr.dataInicio || !financeiroParamsCr.dataFim) {
       message.warning("Selecione a data inicial e a data final");
       return;
     }
 
-    if (!financeiroParams.situacoes || financeiroParams.situacoes.length === 0) {
+    if (!financeiroParamsCp.situacoes || financeiroParamsCp.situacoes.length === 0 || !financeiroParamsCr.situacoes || financeiroParamsCr.situacoes.length === 0) {
       message.warning("Selecione pelo menos uma situação");
       return;
     }
 
-    const financeiroRequestParams = {
+    const financeiroBaseParamsCp = {
       licId,
       filialId,
-      tipoLancamento: financeiroParams.tipoLancamento,
-      tipoData: financeiroParams.tipoData,
-      sortBy: financeiroParams.sortBy,
-      situacoes: financeiroParams.situacoes,
-      dataInicio: dayjs(financeiroParams.dataInicio).format("YYYY-MM-DD"),
-      dataFim: dayjs(financeiroParams.dataFim).format("YYYY-MM-DD"),
-      page: financeiroParams.page,
-      pageSize: financeiroParams.pageSize,
+      tipoData: financeiroParamsCp.tipoData,
+      sortBy: financeiroParamsCp.sortBy,
+      situacoes: financeiroParamsCp.situacoes,
+      dataInicio: dayjs(financeiroParamsCp.dataInicio).format("YYYY-MM-DD"),
+      dataFim: dayjs(financeiroParamsCp.dataFim).format("YYYY-MM-DD"),
+      page: financeiroParamsCp.page,
+      pageSize: financeiroParamsCp.pageSize,
     };
+
+    const financeiroBaseParamsCr = {
+      licId,
+      filialId,
+      tipoData: financeiroParamsCr.tipoData,
+      sortBy: financeiroParamsCr.sortBy,
+      situacoes: financeiroParamsCr.situacoes,
+      dataInicio: dayjs(financeiroParamsCr.dataInicio).format("YYYY-MM-DD"),
+      dataFim: dayjs(financeiroParamsCr.dataFim).format("YYYY-MM-DD"),
+      page: financeiroParamsCr.page,
+      pageSize: financeiroParamsCr.pageSize,
+    };
+
+    const financeiroParamsCpRequest = { ...financeiroBaseParamsCp, tipoLancamento: "CP" };
+    const financeiroParamsCrRequest = { ...financeiroBaseParamsCr, tipoLancamento: "CR" };
 
     const importacaoRequestParams = sanitizeImportacaoParams(importacaoParams);
     const participantesRequestParams = { ...participantesParams };
@@ -160,35 +180,57 @@ function App() {
     setLoading(true);
 
     try {
-      const financeiroRes = await runWithAutoRelogin(hacerConsultaFinanceiroAPI, financeiroRequestParams, token);
+      const financeiroResCp = await runWithAutoRelogin(hacerConsultaFinanceiroAPI, financeiroParamsCpRequest, token);
+      const financeiroResCr = await runWithAutoRelogin(hacerConsultaFinanceiroAPI, financeiroParamsCrRequest, token);
 
       const importacaoRes = await runWithAutoRelogin(hacerConsultaImportacaoAPI, importacaoRequestParams, token);
       const participantesRes = await runWithAutoRelogin(hacerConsultaParticipantesAPI, participantesRequestParams, token);
 
-      let financeiroData = Array.isArray(financeiroRes?.data) ? financeiroRes.data : [];
+      let financeiroDataCp = Array.isArray(financeiroResCp?.data) ? financeiroResCp.data : [];
 
-      if (!financeiroData.length) {
-        const fallbackParams = { ...financeiroRequestParams, filialId: 1 };
+      if (!financeiroDataCp.length) {
+        const fallbackParams = { ...financeiroParamsCpRequest, filialId: 1 };
         const fallbackRes = await runWithAutoRelogin(hacerConsultaFinanceiroAPI, fallbackParams, token);
-        financeiroData = Array.isArray(fallbackRes?.data) ? fallbackRes.data : [];
+        financeiroDataCp = Array.isArray(fallbackRes?.data) ? fallbackRes.data : [];
       }
 
+      const financeiroDataCr = Array.isArray(financeiroResCr?.data) ? financeiroResCr.data : [];
       const importacaoData = Array.isArray(importacaoRes?.data) ? importacaoRes.data : [];
       const participantesData = Array.isArray(participantesRes?.data) ? participantesRes.data : [];
 
-      const sheets = [
-        { name: "Financeiro", data: financeiroData },
-        { name: "Importacao", data: importacaoData },
-        { name: "Participantes", data: participantesData },
-      ];
+      if (financeiroDataCp.length > 0) {
+        generarExcel(financeiroDataCp, {
+          fileName: "financeiro_CP.xlsx",
+          sheetName: "Financeiro CP",
+        });
+      }
 
-      if (sheets.some((sheet) => Array.isArray(sheet.data) && sheet.data.length > 0)) {
-        generarExcelMultiHojas(sheets, "consultas_geral.xlsx");
-      } else {
+      if (financeiroDataCr.length > 0) {
+        generarExcel(financeiroDataCr, {
+          fileName: "financeiro_CR.xlsx",
+          sheetName: "Financeiro CR",
+        });
+      }
+
+      if (importacaoData.length > 0) {
+        generarExcel(importacaoData, {
+          fileName: "importacao.xlsx",
+          sheetName: "Importacao",
+        });
+      }
+
+      if (participantesData.length > 0) {
+        generarExcel(participantesData, {
+          fileName: "participantes.xlsx",
+          sheetName: "Participantes",
+        });
+      }
+
+      if (!financeiroDataCp.length && !financeiroDataCr.length && !importacaoData.length && !participantesData.length) {
         message.warning("Nenhum dado retornado para exportacao");
       }
 
-      message.success("Consultas de Financeiro, Importacao e Participantes finalizadas");
+      message.success("Consultas finalizadas: 4 arquivos foram gerados");
     } catch (err) {
       message.error("Erro ao consultar APIs");
     } finally {
@@ -209,7 +251,8 @@ function App() {
       <Spin spinning={loading}>
         <div style={{ width: "min(1200px, 95vw)", display: "flex", flexDirection: "column", alignItems: "center", gap: 18 }}>
           <Space size={12} wrap>
-            <Button onClick={() => setFinanceiroModalOpen(true)}>Parametros do Financeiro</Button>
+            <Button onClick={() => setFinanceiroModalCpOpen(true)}>Parametros do Financeiro (CP)</Button>
+            <Button onClick={() => setFinanceiroModalCrOpen(true)}>Parametros do Financeiro (CR)</Button>
             <Button onClick={() => setImportacaoModalOpen(true)}>Parametros da Importacao</Button>
             <Button onClick={() => setParticipantesModalOpen(true)}>Parametros de Participantes</Button>
           </Space>
@@ -227,27 +270,63 @@ function App() {
               fontWeight: 600,
             }}
           >
-            Fazer consulta: Financeiro + Importacao + Participantes
+            Fazer consulta (4 arquivos)
           </Button>
         </div>
 
         <Modal
-          title="Parametros API Financeiro"
-          open={financeiroModalOpen}
-          onCancel={() => setFinanceiroModalOpen(false)}
-          onOk={() => setFinanceiroModalOpen(false)}
+          title="Parametros API Financeiro (CP)"
+          open={financeiroModalCpOpen}
+          onCancel={() => setFinanceiroModalCpOpen(false)}
+          onOk={() => setFinanceiroModalCpOpen(false)}
           width={980}
           footer={[
-            <Button key="close" type="primary" onClick={() => setFinanceiroModalOpen(false)}>
+            <Button key="close" type="primary" onClick={() => setFinanceiroModalCpOpen(false)}>
               Fechar
             </Button>,
           ]}
         >
           <ApiParamsCard
-            title="API Financeiro"
+            title="API Financeiro CP"
             fields={financeiroFields}
-            values={financeiroParams}
-            onChange={handleFinanceiroParamChange}
+            values={financeiroParamsCp}
+            onChange={handleFinanceiroCpParamChange}
+            extraHeaderContent={
+              <Form layout="vertical">
+                <Row gutter={16}>
+                  <Col span={12}>
+                    <Form.Item label="Licenca">
+                      <Input value={licId} disabled />
+                    </Form.Item>
+                  </Col>
+                  <Col span={12}>
+                    <Form.Item label="Filial">
+                      <Input value={filialId} disabled />
+                    </Form.Item>
+                  </Col>
+                </Row>
+              </Form>
+            }
+          />
+        </Modal>
+
+        <Modal
+          title="Parametros API Financeiro (CR)"
+          open={financeiroModalCrOpen}
+          onCancel={() => setFinanceiroModalCrOpen(false)}
+          onOk={() => setFinanceiroModalCrOpen(false)}
+          width={980}
+          footer={[
+            <Button key="close" type="primary" onClick={() => setFinanceiroModalCrOpen(false)}>
+              Fechar
+            </Button>,
+          ]}
+        >
+          <ApiParamsCard
+            title="API Financeiro CR"
+            fields={financeiroFields}
+            values={financeiroParamsCr}
+            onChange={handleFinanceiroCrParamChange}
             extraHeaderContent={
               <Form layout="vertical">
                 <Row gutter={16}>
